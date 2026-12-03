@@ -35,3 +35,8 @@ Thumbs.db
 .claude/
 .cursor/
 .devin/
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

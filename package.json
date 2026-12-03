@@ -17,6 +17,10 @@
     "db:studio": "npm --workspace=apps/server exec prisma studio"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@playwright/test": "^1.65.2",
+    "babel-jest": "^30.5.2",
     "concurrently": "^10.0.5",
     "prisma": "^6.19.3"
   },
@@ -34,6 +38,5 @@
     "bcrypt@6.0.0": true,
     "prisma@6.19.3": true,
     "unrs-resolver@1.12.2": true
-
   }
 }
