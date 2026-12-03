@@ -112,3 +112,4 @@ model ArenaScore {
   sessionId String
   session   ArenaSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 }
+
