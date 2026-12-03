@@ -4,12 +4,14 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { DecksModule } from './decks/decksModule';
 import { AuthModule } from './auth/authModule';
+import { ArenaModule } from './arena/arenaModule';
 
 @Module({
   imports: [
     PrismaModule,
     DecksModule,
     AuthModule,
+    ArenaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

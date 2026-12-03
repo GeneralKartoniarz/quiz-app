@@ -1,3 +1,4 @@
+
 export type ArenaState = 'LOBBY' | 'IN_PROGRESS' | 'FINISHED';
 
 export interface ArenaSessionResponse {
@@ -6,7 +7,22 @@ export interface ArenaSessionResponse {
   status: ArenaState;
   hostId: string;
   deckId: string;
+  deckTitle?: string;
+  questionCount?: number;
   createdAt: string;
+}
+
+export interface CreateArenaPayload {
+  deckId: string;
+  timeLimitSeconds?: number;
+}
+
+export interface ArenaPlayer {
+  socketId: string;
+  nickname: string;
+  userId?: string | null;
+  score: number;
+  isHost: boolean;
 }
 
 export interface ArenaLeaderboardEntry {
@@ -21,4 +37,25 @@ export interface QuizQuestion {
   options: string[];
   correctOptionIndex: number;
   timeLimitSeconds: number;
+}
+
+export interface PublicQuizQuestion {
+  id: string;
+  questionText: string;
+  options: string[];
+  timeLimitSeconds: number;
+  questionIndex: number;
+  totalQuestions: number;
+}
+
+export interface JoinArenaPayload {
+  pinCode: string;
+  nickname: string;
+  userId?: string | null;
+}
+
+export interface SubmitAnswerPayload {
+  pinCode: string;
+  questionId: string;
+  selectedOptionIndex: number;
 }
