@@ -31,7 +31,7 @@ export const Navbar = ({ searchQuery, setSearchQuery }: NavbarProps) => {
         <Link to="/fiszki" className={styles.navLink}>
           Fiszki
         </Link>
-        <Link to="/quizy" className={styles.navLink}>
+        <Link to="/Quiz" className={styles.navLink}>
           Quizy
         </Link>
         <Link to="/areny" className={styles.navLink}>
@@ -40,8 +40,12 @@ export const Navbar = ({ searchQuery, setSearchQuery }: NavbarProps) => {
         <Link to="/Deck/Create" className={styles.navLink}>
           Stwórz fiszkę
         </Link>
-        <Link to="/stworz" className={styles.navLink}>
+        <Link to="/stworz-quiz" className={styles.navLink}>
           Stwórz quiz
+        </Link>
+        {/* usunąć jak będzie gotowa baza */}
+        <Link to="/learn-quiz" className={styles.navLink}>
+          quiz
         </Link>
       </nav>
 

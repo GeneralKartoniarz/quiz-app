@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { DeckDetailsResponse } from '@quiz-app/shared-types';
 import { FlashcardsLearn } from './FlashcardsLearn';
 import * as decksApi from '../../../api/decks';
 
@@ -16,7 +17,7 @@ vi.mock('../../../api/auth', () => ({
 }));
 
 describe('FlashcardsLearn Component (Tryb Nauki Fiszek)', () => {
-  const sampleDeck = {
+  const sampleDeck: DeckDetailsResponse = {
     id: 'deck-123',
     title: 'Systemy Wbudowane - RTOS',
     description: 'FreeRTOS, STM32',
@@ -30,12 +31,18 @@ describe('FlashcardsLearn Component (Tryb Nauki Fiszek)', () => {
         frontText: 'Co to jest semafor binarny?',
         backText: 'Mechanizm synchronizacji zadań o dwóch stanach (0/1).',
         hint: 'Synchronizacja',
+        deckId: 'deck-123',
+        createdAt: '2026-11-20T12:00:00.000Z',
+        updatedAt: '2026-11-20T12:00:00.000Z',
       },
       {
         id: 'f2',
         frontText: 'Co oznacza skrót ISR?',
         backText: 'Interrupt Service Routine',
         hint: null,
+        deckId: 'deck-123',
+        createdAt: '2026-11-20T12:00:00.000Z',
+        updatedAt: '2026-11-20T12:00:00.000Z',
       },
     ],
   };
@@ -55,7 +62,7 @@ describe('FlashcardsLearn Component (Tryb Nauki Fiszek)', () => {
 
   it('powinien wczytać talię, wyświetlić pierwszą fiszkę i pozwolić przejść przez całą sesję nauki', async () => {
     const user = userEvent.setup();
-    vi.mocked(decksApi.getDeckById).mockResolvedValueOnce(sampleDeck as any);
+    vi.mocked(decksApi.getDeckById).mockResolvedValueOnce(sampleDeck);
 
     renderWithRouter();
 

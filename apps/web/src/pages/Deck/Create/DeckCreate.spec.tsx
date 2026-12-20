@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { DeckDetailsResponse } from '@quiz-app/shared-types';
 import { DeckCreate } from './DeckCreate';
 import * as decksApi from '../../../api/decks';
 import * as authApi from '../../../api/auth';
@@ -112,10 +113,17 @@ describe('DeckCreate Component (Tworzenie Talii Fiszek)', () => {
 
   it('powinien pozwalać dodawać nowe fiszki i poprawnie wysłać formularz do API', async () => {
     const user = userEvent.setup();
-    vi.mocked(decksApi.createDeck).mockResolvedValueOnce({
+    const mockCreatedDeck: DeckDetailsResponse = {
       id: 'new-deck-1',
       title: 'Sieci Komputerowe',
-    } as any);
+      description: null,
+      isPublic: true,
+      authorId: 'u1',
+      createdAt: '2026-11-20T12:00:00.000Z',
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      flashcards: [],
+    };
+    vi.mocked(decksApi.createDeck).mockResolvedValueOnce(mockCreatedDeck);
 
     renderComponent();
 

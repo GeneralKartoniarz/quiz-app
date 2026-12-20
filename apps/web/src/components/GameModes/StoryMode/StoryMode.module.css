@@ -3,7 +3,8 @@
     padding: 30px;
     width: 49%;
     background: #2a309b;
-background: linear-gradient(90deg, rgb(223, 165, 8) 0%, rgb(24, 184, 13) 50%, rgb(85, 197, 231) 100%);    border-radius: 6px;
+background: linear-gradient(90deg, rgb(223, 165, 8) 0%, rgb(24, 184, 13) 50%, rgb(85, 197, 231) 100%);    
+border-radius: 6px;
     background-size: 200% 200%;
     animation: gradient 5s ease infinite;
     transition: transform 0.2s;
