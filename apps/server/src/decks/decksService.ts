@@ -16,22 +16,27 @@ export class DecksService {
 
 
   async create(authorId: string, createDeckDto: CreateDeckDto) {
-    const { flashcards, ...deckData } = createDeckDto;
+    const { flashcards, ...deckData } = createDeckDto; // rozdzielenie metadanych talii i fiszek
 
     return this.prisma.deck.create({
       data: {
         ...deckData,
         authorId,
         isPublic: deckData.isPublic ?? false,
-        flashcards: flashcards && flashcards.length > 0
-          ? {
-              create: flashcards.map((card) => ({
-                frontText: card.frontText,
-                backText: card.backText,
-                hint: card.hint,
-              })),
-            }
-          : undefined,
+        defaultMode: deckData.defaultMode ?? 'FLASHCARDS',
+        defaultTimeLimitSeconds: deckData.defaultTimeLimitSeconds ?? 30,
+        flashcards:
+          flashcards && flashcards.length > 0
+            ? {
+                create: flashcards.map((card) => ({
+                  frontText: card.frontText,
+                  backText: card.backText,
+                  hint: card.hint,
+                  distractors: this.sanitizeDistractors(card.distractors),
+                  timeLimitSeconds: card.timeLimitSeconds ?? null,
+                })),
+              }
+            : undefined,
       },
       include: {
         flashcards: true,
@@ -109,7 +114,7 @@ export class DecksService {
   }
 
   async update(id: string, userId: string, updateDeckDto: UpdateDeckDto) {
-    const deck = await this.findOne(id);
+    const deck = await this.findOne(id); 
 
     if (deck.authorId !== userId) {
       throw new ForbiddenException('Brak uprawnien do modyfikacji tej talii');
@@ -121,6 +126,8 @@ export class DecksService {
         title: updateDeckDto.title,
         description: updateDeckDto.description,
         isPublic: updateDeckDto.isPublic,
+        defaultMode: updateDeckDto.defaultMode,
+        defaultTimeLimitSeconds: updateDeckDto.defaultTimeLimitSeconds,
       },
       include: {
         flashcards: true,
@@ -145,7 +152,7 @@ export class DecksService {
     userId: string,
     createFlashcardDto: CreateFlashcardDto,
   ) {
-    const deck = await this.findOne(deckId);
+    const deck = await this.findOne(deckId); 
 
     if (deck.authorId !== userId) {
       throw new ForbiddenException('Brak uprawnien do dodawania fiszek w tej talii');
@@ -156,18 +163,20 @@ export class DecksService {
         frontText: createFlashcardDto.frontText,
         backText: createFlashcardDto.backText,
         hint: createFlashcardDto.hint,
+        distractors: this.sanitizeDistractors(createFlashcardDto.distractors),
+        timeLimitSeconds: createFlashcardDto.timeLimitSeconds ?? null,
         deckId,
       },
     });
   }
 
-  async updateFlashcard(
+    async updateFlashcard(
     deckId: string,
     flashcardId: string,
     userId: string,
     updateFlashcardDto: UpdateFlashcardDto,
   ) {
-    const deck = await this.findOne(deckId);
+    const deck = await this.findOne(deckId); 
 
     if (deck.authorId !== userId) {
       throw new ForbiddenException('Brak uprawnien do edycji fiszek w tej talii');
@@ -178,7 +187,7 @@ export class DecksService {
         id: flashcardId,
         deckId,
       },
-    });
+    }); 
 
     if (!card) {
       throw new NotFoundException('Fiszka nie istnieje w wybranej talii');
@@ -190,6 +199,11 @@ export class DecksService {
         frontText: updateFlashcardDto.frontText,
         backText: updateFlashcardDto.backText,
         hint: updateFlashcardDto.hint,
+        distractors:
+          updateFlashcardDto.distractors !== undefined
+            ? this.sanitizeDistractors(updateFlashcardDto.distractors)
+            : undefined,
+        timeLimitSeconds: updateFlashcardDto.timeLimitSeconds,
       },
     });
   }
@@ -215,5 +229,14 @@ export class DecksService {
     return this.prisma.flashcard.delete({
       where: { id: flashcardId },
     });
+  }
+    private sanitizeDistractors(distractors?: string[]): string[] {
+    if (!distractors) {
+      return [];
+    }
+
+    return distractors
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
   }
 }

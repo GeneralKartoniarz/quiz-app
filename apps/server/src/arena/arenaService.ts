@@ -51,7 +51,7 @@ export class ArenaService {
     }
 
     const pinCode = await this.generateUniquePinCode();
-    const timeLimit = createArenaDto.timeLimitSeconds ?? 20;
+   const timeLimit = createArenaDto.timeLimitSeconds ?? deck.defaultTimeLimitSeconds ?? 30;
     const questions = this.convertFlashcardsToQuestions(deck.flashcards, timeLimit);
 
     const session = await this.prisma.arenaSession.create({
@@ -348,29 +348,72 @@ await this.prisma.$transaction([
     }
     throw new BadRequestException('Nie udalo sie wygenerowac unikalnego kodu PIN');
   }
-
-  private convertFlashcardsToQuestions(
-    flashcards: Array<{ id: string; frontText: string; backText: string }>,
+  updateQuestionTimeLimit(
+    pinCode: string,
+    requesterSocketId: string,
+    questionId: string,
     timeLimitSeconds: number,
+  ): { questionId: string; timeLimitSeconds: number } {
+    const room = this.getRoomOrThrow(pinCode); 
+    const requester = room.players.get(requesterSocketId);
+
+    if (!requester || !requester.isHost) {
+      throw new ForbiddenException('Tylko organizator moze zmieniac czas pytan');
+    }
+
+    if (room.status !== 'LOBBY') {
+      throw new BadRequestException('Czas mozna zmieniac tylko przed startem gry');
+    }
+
+    if (timeLimitSeconds < 5 || timeLimitSeconds > 120) {
+      throw new BadRequestException('Czas musi miescic sie w przedziale 5-120 sekund');
+    }
+
+    const targetQuestion = room.questions.find((q) => q.id === questionId);
+    if (!targetQuestion) {
+      throw new NotFoundException('Nie znaleziono pytania w tej sesji Areny');
+    }
+
+    targetQuestion.timeLimitSeconds = timeLimitSeconds;
+
+    return { questionId, timeLimitSeconds };
+  }
+ private convertFlashcardsToQuestions(
+    flashcards: Array<{
+      id: string;
+      frontText: string;
+      backText: string;
+      distractors?: string[];
+      timeLimitSeconds?: number | null;
+    }>,
+    defaultTimeLimitSeconds: number,
   ): QuizQuestion[] {
-    const allAnswers = flashcards.map((card) => card.backText);
+    const allAnswers = flashcards.map((card) => card.backText); 
 
     return flashcards.map((card) => {
-      const distractors = allAnswers
-        .filter((answer) => answer !== card.backText)
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3);
+      const customDistractors = (card.distractors ?? [])
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0 && item !== card.backText); 
 
-      const rawOptions = [card.backText, ...distractors];
+      const distractors =
+        customDistractors.length > 0
+          ? customDistractors.slice(0, 3)
+          : allAnswers
+              .filter((answer) => answer !== card.backText)
+              .sort(() => Math.random() - 0.5)
+              .slice(0, 3); 
+
+      const rawOptions = [card.backText, ...distractors]; 
       const shuffledOptions = rawOptions.sort(() => Math.random() - 0.5);
-      const correctOptionIndex = shuffledOptions.indexOf(card.backText);
+      const correctOptionIndex = shuffledOptions.indexOf(card.backText); 
+      const questionTimeLimit = card.timeLimitSeconds ?? defaultTimeLimitSeconds; 
 
       return {
         id: card.id,
         questionText: card.frontText,
         options: shuffledOptions,
         correctOptionIndex,
-        timeLimitSeconds,
+        timeLimitSeconds: questionTimeLimit,
       };
     });
   }

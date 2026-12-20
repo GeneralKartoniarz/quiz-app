@@ -1,17 +1,22 @@
 import styles from "./QuizCreate.module.css";
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { SetTittle } from "../../components/QuizComponents/Create/SetTittle";
 import {
   AddQuestion,
   type QuestionData,
 } from "../../components/QuizComponents/Create/AddQuestion";
 import { getStoredToken } from "../../api/auth";
+import { createDeck } from "../../api/decks";
 
 export const QuizCreate = () => {
-  const [title, setTitle] = useState<string>("");
-  const [tags, setTags] = useState<string[]>([]);
+  const navigate = useNavigate(); 
+
+  const [title, setTitle] = useState<string>(""); 
+  const [tags, setTags] = useState<string[]>([]); 
   const [isPublic, setIsPublic] = useState<boolean>(true);
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null); 
+  const [defaultTimeLimit, setDefaultTimeLimit] = useState<number>(30);
 
   const [questions, setQuestions] = useState<QuestionData[]>([
     {
@@ -22,7 +27,11 @@ export const QuizCreate = () => {
       wrongAnswer2: "",
       wrongAnswer3: "",
     },
-  ]);
+  ]); 
+
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const handleRemoveQuestion = (id: string | number) => {
     if (questions.length <= 1) {
@@ -40,6 +49,7 @@ export const QuizCreate = () => {
     }
     setQuestions((prev) => prev.filter((question) => question.id !== id));
   };
+
 
   const handleQuestionChange = (
     id: string | number,
@@ -59,10 +69,6 @@ export const QuizCreate = () => {
     );
   };
 
-  // Stan komunikacji z API
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const handleAddQuestion = () => {
     const newQuestion: QuestionData = {
@@ -72,7 +78,7 @@ export const QuizCreate = () => {
       wrongAnswer1: "",
       wrongAnswer2: "",
       wrongAnswer3: "",
-    };
+    }; 
     setQuestions((prev) => [...prev, newQuestion]);
   };
 
@@ -80,122 +86,147 @@ export const QuizCreate = () => {
     setError(null);
     setSuccess(null);
 
-    // 1. Sprawdzenie uwierzytelnienia użytkownika
     const token = getStoredToken();
     if (!token) {
-      setError(
-        "Musisz być zalogowany, aby móc zapisać talię fiszek w bazie danych.",
-      );
+      setError("Musisz byc zalogowany, aby zapisac quiz w bazie danych.");
       return;
     }
 
-    // 2. Walidacja tytułu talii
     if (!title.trim()) {
-      setError("Podaj tytuł talii przed zapisaniem.");
+      setError("Podaj tytul quizu przed zapisaniem.");
       return;
     }
 
-    // 3. Walidacja fiszek
-    const validCards = questions.filter(
-      (f) =>
-        f.question.trim() &&
-        f.rightAnswer.trim() &&
-        f.wrongAnswer1.trim() &&
-        f.wrongAnswer2.trim() &&
-        f.wrongAnswer3.trim(),
-    );
-
-    if (validCards.length === 0) {
+    if (defaultTimeLimit < 5 || defaultTimeLimit > 120) {
       setError(
-        "Dodaj co najmniej jedną fiszkę z uzupełnionym pytaniem i odpowiedzią.",
+        "Domyslny czas na odpowiedz musi miescic sie w przedziale 5-120 sekund.",
       );
       return;
     }
 
-    // Sprawdzenie, czy użytkownik nie zostawił częściowo wypełnionej fiszki
-    const hasIncompleteCard = questions.some(
-      (f) =>
-        (!f.question.trim() &&
-          f.rightAnswer.trim() &&
-          f.wrongAnswer1.trim() &&
-          f.wrongAnswer2.trim() &&
-          f.wrongAnswer3.trim()) ||
-        (f.question.trim() &&
-          !f.rightAnswer.trim() &&
-          f.wrongAnswer1.trim() &&
-          f.wrongAnswer2.trim() &&
-          f.wrongAnswer3.trim()) ||
-        (f.question.trim() &&
-          f.rightAnswer.trim() &&
-          !f.wrongAnswer1.trim() &&
-          f.wrongAnswer2.trim() &&
-          f.wrongAnswer3.trim()) ||
-        (f.question.trim() &&
-          f.rightAnswer.trim() &&
-          f.wrongAnswer1.trim() &&
-          !f.wrongAnswer2.trim() &&
-          f.wrongAnswer3.trim()) ||
-        (f.question.trim() &&
-          f.rightAnswer.trim() &&
-          f.wrongAnswer1.trim() &&
-          f.wrongAnswer2.trim() &&
-          !f.wrongAnswer3.trim()),
+    const validQuestions = questions.filter(
+      (q) =>
+        q.question.trim() &&
+        q.rightAnswer.trim() &&
+        q.wrongAnswer1.trim() &&
+        q.wrongAnswer2.trim() &&
+        q.wrongAnswer3.trim(),
     );
 
-    if (hasIncompleteCard) {
+    const hasIncompleteQuestion = questions.some((q) => {
+      const fields = [
+        q.question.trim(),
+        q.rightAnswer.trim(),
+        q.wrongAnswer1.trim(),
+        q.wrongAnswer2.trim(),
+        q.wrongAnswer3.trim(),
+      ]; 
+      const filledCount = fields.filter(Boolean).length; 
+      return filledCount > 0 && filledCount < fields.length;
+    }); 
+
+    if (hasIncompleteQuestion) {
       setError(
-        "Upewnij się, że każda rozpoczęta fiszka ma uzupełnione zarówno pytanie, jak i odpowiedź.",
+        "Upewnij sie, ze kazde rozpoczete pytanie ma uzupelniona tresc, poprawna odpowiedz oraz wszystkie 3 bledne odpowiedzi.",
+      );
+      return;
+    }
+
+    if (validQuestions.length === 0) {
+      setError(
+        "Dodaj co najmniej jedno kompletne pytanie przed zapisaniem quizu.",
+      );
+      return;
+    }
+
+    const invalidCustomTime = validQuestions.some((q) => {
+      if (!q.customAnswerTime || q.customAnswerTime.trim() === "") {
+        return false;
+      }
+      const parsed = Number(q.customAnswerTime); 
+      return Number.isNaN(parsed) || parsed < 5 || parsed > 120;
+    }); 
+
+    if (invalidCustomTime) {
+      setError(
+        "Indywidualny czas na pytanie musi miescic sie w przedziale 5-120 sekund.",
       );
       return;
     }
 
     setLoading(true);
 
-    // wysyłanie do API dodać kiedy baza będzie gotowa!!!!!!!!!!!!!!!
-    //   try {
-    //     const createdDeck = await createDeck({
-    //       title: title.trim(),
-    //       description: tags.length > 0 ? tags.join(", ") : undefined,
-    //       isPublic: isPublic,
-    //       flashcards: validCards.map((c) => ({
-    //         frontText: c.frontText.trim(),
-    //         backText: c.backText.trim(),
-    //         hint: c.hint?.trim() || undefined,
-    //       })),
-    //     });
+    try {
+      const createdQuiz = await createDeck({
+        title: title.trim(),
+        description: tags.length > 0 ? tags.join(", ") : undefined,
+        isPublic,
+        defaultMode: "QUIZ",
+        defaultTimeLimitSeconds: defaultTimeLimit,
+        flashcards: validQuestions.map((q) => {
+          const parsedTime =
+            q.customAnswerTime && q.customAnswerTime.trim() !== ""
+              ? Number(q.customAnswerTime)
+              : undefined; 
 
-    //     setSuccess(
-    //       `Talia "${createdDeck.title}" z ${validCards.length} fiszkami została pomyślnie zapisana w bazie danych!`,
-    //     );
+          return {
+            frontText: q.question.trim(),
+            backText: q.rightAnswer.trim(),
+            distractors: [
+              q.wrongAnswer1.trim(),
+              q.wrongAnswer2.trim(),
+              q.wrongAnswer3.trim(),
+            ],
+            timeLimitSeconds: parsedTime,
+          };
+        }),
+      }); 
 
-    //     // Po krótkiej chwili przekieruj na stronę główną lub do profilu
-    //     setTimeout(() => {
-    //       navigate("/");
-    //     }, 2000);
-    //   } catch (err: unknown) {
-    //     setError(
-    //       err instanceof Error
-    //         ? err.message
-    //         : "Wystąpił nieoczekiwany błąd podczas zapisywania talii.",
-    //     );
-    //   } finally {
-    //     setLoading(false);
-    //   }
+      setSuccess(
+        `Quiz "${createdQuiz.title}" z ${validQuestions.length} pytaniami zostal pomyslnie zapisany.`,
+      );
+
+      setTimeout(() => {
+        navigate("/quiz");
+      }, 1500);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Wystapil nieoczekiwany blad podczas zapisywania quizu.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className={styles.pageWrapper}>
-      <h1>Stwórz swój quiz</h1>
+      <h1>Stworz swoj quiz</h1>
+
+      {error && (
+        <div className={styles.alertError}>
+          <span>{error}</span>
+          {!getStoredToken() && (
+            <Link to="/profile">Zaloguj sie tutaj</Link>
+          )}
+        </div>
+      )}
+
+      {success && <div className={styles.alertSuccess}>{success}</div>}
+
       <SetTittle
         questionsCount={questions.length}
         title={title}
         tags={tags}
         isPublic={isPublic}
         thumbnailUrl={thumbnailUrl}
+        answerTime={defaultTimeLimit}
         onTitleChange={setTitle}
         onTagsChange={setTags}
         onVisibilityChange={setIsPublic}
         onThumbnailChange={setThumbnailUrl}
+        onAnswerTimeChange={setDefaultTimeLimit}
       />
 
       {questions.map((question, index) => (
@@ -226,7 +257,7 @@ export const QuizCreate = () => {
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? "⏳ Zapisywanie w bazie danych..." : "✔ Zatwierdź quiz"}
+          {loading ? "Zapisywanie w bazie danych..." : "Zatwierdz quiz"}
         </button>
       </div>
     </div>

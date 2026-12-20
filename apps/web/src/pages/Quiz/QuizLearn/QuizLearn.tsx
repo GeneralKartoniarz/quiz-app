@@ -2,7 +2,6 @@ import styles from "./QuizLearn.module.css";
 
 const totalCount = 10;
 const masteredCount = 1;
-const currentCard = 1;
 
 const progressPercent = totalCount > 0 ? (masteredCount / totalCount) * 100 : 0;
 
