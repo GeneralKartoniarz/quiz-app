@@ -117,7 +117,8 @@ export const AddQuestion = ({
         {showCustomAnswerTime && (
           <input
             type="number"
-            min={3}
+            min={5}
+            max={120}
             className={styles.input}
             placeholder="Podaj czas w sekundach"
             value={question?.customAnswerTime ?? ""}

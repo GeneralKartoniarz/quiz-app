@@ -59,3 +59,8 @@ export interface SubmitAnswerPayload {
   questionId: string;
   selectedOptionIndex: number;
 }
+export interface UpdateQuestionTimePayload {
+  pinCode: string;
+  questionId: string;
+  timeLimitSeconds: number;
+}

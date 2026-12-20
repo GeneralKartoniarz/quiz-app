@@ -7,7 +7,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import type { JoinArenaPayload, SubmitAnswerPayload } from '@quiz-app/shared-types';
+import type {JoinArenaPayload, SubmitAnswerPayload, UpdateQuestionTimePayload, } from '@quiz-app/shared-types';
+
 import { ArenaService } from './arenaService';
 
 @WebSocketGateway({
@@ -139,4 +140,28 @@ export class ArenaGateway implements OnGatewayDisconnect {
       return { status: 'error', message };
     }
   }
+
+  @SubscribeMessage('updateQuestionTime')
+  handleUpdateQuestionTime(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: UpdateQuestionTimePayload,
+  ) {
+    try {
+      const updated = this.arenaService.updateQuestionTimeLimit(
+        payload.pinCode,
+        client.id,
+        payload.questionId,
+        payload.timeLimitSeconds,
+      );
+
+      this.server.to(payload.pinCode).emit('questionTimeUpdated', updated);
+      return { status: 'ok', ...updated };
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Blad aktualizacji czasu pytania'; 
+      client.emit('arenaError', { message });
+      return { status: 'error', message };
+    }
+  }
+  
 }

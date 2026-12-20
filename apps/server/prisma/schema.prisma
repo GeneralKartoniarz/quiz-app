@@ -57,31 +57,40 @@ model Friendship {
   @@index([receiverId])
 }
 
+enum DeckMode {
+  FLASHCARDS
+  QUIZ
+}
+
 model Deck {
-  id            String         @id @default(uuid())
-  title         String
-  description   String?
-  isPublic      Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                      String         @id @default(uuid())
+  title                   String
+  description             String?
+  isPublic                Boolean        @default(false)
+  defaultMode             DeckMode       @default(FLASHCARDS) 
+  defaultTimeLimitSeconds Int            @default(30) 
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
 
-  authorId      String
-  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId                String
+  author                  User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  flashcards    Flashcard[]
-  arenaSessions ArenaSession[]
+  flashcards              Flashcard[]
+  arenaSessions           ArenaSession[]
 }
 
 model Flashcard {
-  id        String   @id @default(uuid())
-  frontText String
-  backText  String
-  hint      String?  //opcjonalnie
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String   @id @default(uuid())
+  frontText        String
+  backText         String
+  hint             String?
+  distractors      String[] @default([]) 
+  timeLimitSeconds Int?     
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  deckId    String
-  deck      Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  deckId           String
+  deck             Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
 }
 
 model ArenaSession {

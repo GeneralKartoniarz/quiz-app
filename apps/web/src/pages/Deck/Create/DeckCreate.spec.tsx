@@ -118,11 +118,14 @@ describe('DeckCreate Component (Tworzenie Talii Fiszek)', () => {
       title: 'Sieci Komputerowe',
       description: null,
       isPublic: true,
+      defaultMode: 'FLASHCARDS',
+      defaultTimeLimitSeconds: 30,
       authorId: 'u1',
       createdAt: '2026-11-20T12:00:00.000Z',
       updatedAt: '2026-11-20T12:00:00.000Z',
       flashcards: [],
     };
+
     vi.mocked(decksApi.createDeck).mockResolvedValueOnce(mockCreatedDeck);
 
     renderComponent();

@@ -15,6 +15,7 @@ import type {
   PublicQuizQuestion,
   JoinArenaPayload,
   SubmitAnswerPayload,
+  UpdateQuestionTimePayload,
 } from '@quiz-app/shared-types';
 ```
 
@@ -24,7 +25,7 @@ import type {
 
 | Metoda | Endpoint | Wymaga Auth | Opis | Zwracany status |
 | :--- | :--- | :---: | :--- | :--- |
-| `POST` | `/arena` | **Tak** | Tworzy nową sesję Areny z talii fiszek i generuje 6-cyfrowy PIN | `201 Created` / `400 Bad Request` |
+| `POST` | `/arena` | **Tak** | Tworzy nową sesję Areny z talii fiszek/quizu i generuje 6-cyfrowy PIN | `201 Created` / `400 Bad Request` |
 | `GET` | `/arena/:pinCode` | Nie | Weryfikuje istnienie pokoju po kodzie PIN i zwraca jego status | `200 OK` / `404 Not Found` |
 | `GET` | `/arena/:pinCode/leaderboard` | Nie | Zwraca ranking końcowy graczy dla sesji Areny | `200 OK` / `404 Not Found` |
 
@@ -96,6 +97,7 @@ Wymaga nagłówka `Authorization: Bearer <accessToken>`. Wybrana talia musi zawi
 | :--- | :--- | :--- | :--- |
 | `joinArena` | Gracz / Host | `{ pinCode, nickname, userId? }` | Dołącza klienta do pokoju o podanym kodzie PIN. |
 | `startArena` | Host | `{ pinCode }` | Zmienia status sesji na `IN_PROGRESS` i uruchamia 1. pytanie. |
+| `updateQuestionTime` | Host | `{ pinCode, questionId, timeLimitSeconds }` | Zmienia limit czasu (`5–120` s) dla wybranego pytania, gdy pokój jest w stanie `LOBBY`. |
 | `submitAnswer` | Gracz | `{ pinCode, questionId, selectedOptionIndex }` | Przesyła wybraną odpowiedź (0–3) w bieżącej rundzie. |
 | `nextQuestion` | Host | `{ pinCode }` | Przechodzi do kolejnego pytania lub kończy sesję i zapisuje wyniki. |
 
@@ -104,6 +106,7 @@ Wymaga nagłówka `Authorization: Bearer <accessToken>`. Wybrana talia musi zawi
 | Zdarzenie | Odbiorcy | Payload | Opis |
 | :--- | :--- | :--- | :--- |
 | `lobbyUpdated` | Cały pokój | `{ players: ArenaPlayer[] }` | Aktualna lista graczy w poczekalni. |
+| `questionTimeUpdated` | Cały pokój | `{ questionId, timeLimitSeconds }` | Informuje klientów w poczekalni o nowym limicie czasu dla danego pytania. |
 | `questionStarted` | Cały pokój | `PublicQuizQuestion` | Treść pytania i 4 warianty odpowiedzi. |
 | `answerResult` | Pojedynczy gracz | `{ isCorrect, correctOptionIndex, earnedPoints, totalScore }` | Informacja zwrotna o poprawności i zdobytych punktach. |
 | `roundProgress` | Cały pokój | `{ answeredCount, totalPlayers }` | Licznik graczy, którzy udzielili już odpowiedzi w bieżącej rundzie. |

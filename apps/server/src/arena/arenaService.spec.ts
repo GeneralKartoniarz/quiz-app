@@ -167,4 +167,113 @@ describe('ArenaService', () => {
       expect(badResult.earnedPoints).toBe(0);
     });
   });
+
+  describe('custom distractors i indywidualny czas pytan', () => {
+    it('powinien uzyc wlasnych dystraktorow i indywidualnego limitu czasu dla pytania', async () => {
+      prismaMock.deck.findUnique.mockResolvedValue({
+        id: 'deck-quiz',
+        title: 'Quiz Niestandardowy',
+        isPublic: true,
+        defaultMode: 'QUIZ',
+        defaultTimeLimitSeconds: 30,
+        authorId: 'host-user',
+        flashcards: [
+          {
+            id: 'q1',
+            frontText: 'Ktory port domyslnie obsluguje HTTPS?',
+            backText: '443',
+            distractors: ['80', '22', '53'],
+            timeLimitSeconds: 12,
+          },
+          {
+            id: 'q2',
+            frontText: 'Ktory port domyslnie obsluguje SSH?',
+            backText: '22',
+            distractors: [],
+            timeLimitSeconds: null,
+          },
+        ],
+      });
+
+      const created = await service.createSession('host-user', {
+        deckId: 'deck-quiz',
+      });
+
+      await service.joinRoom(created.pinCode, 'socket-host', 'Host', 'host-user');
+      const firstQuestion = await service.startGame(created.pinCode, 'socket-host');
+
+      if (firstQuestion.id === 'q1') {
+        expect(firstQuestion.timeLimitSeconds).toBe(12);
+        expect(firstQuestion.options).toEqual(
+          expect.arrayContaining(['443', '80', '22', '53']),
+        );
+      } else {
+        expect(firstQuestion.timeLimitSeconds).toBe(30);
+        expect(firstQuestion.options).toHaveLength(2);
+      }
+    });
+
+    it('powinien pozwolic hostowi zmienic czas pytania w LOBBY i zablokowac nie-hosta', async () => {
+      prismaMock.deck.findUnique.mockResolvedValue({
+        id: 'deck-timer',
+        title: 'Test Timera',
+        isPublic: true,
+        defaultMode: 'QUIZ',
+        defaultTimeLimitSeconds: 25,
+        authorId: 'host-user',
+        flashcards: sampleFlashcards,
+      });
+
+      const created = await service.createSession('host-user', {
+        deckId: 'deck-timer',
+      });
+
+      await service.joinRoom(created.pinCode, 'socket-host', 'Host', 'host-user');
+      await service.joinRoom(created.pinCode, 'socket-p1', 'Gracz1');
+
+      const updated = service.updateQuestionTimeLimit(
+        created.pinCode,
+        'socket-host',
+        'c1',
+        45,
+      );
+
+      expect(updated).toEqual({ questionId: 'c1', timeLimitSeconds: 45 });
+
+      expect(() =>
+        service.updateQuestionTimeLimit(created.pinCode, 'socket-p1', 'c1', 45),
+      ).toThrow(ForbiddenException);
+
+      expect(() =>
+        service.updateQuestionTimeLimit(created.pinCode, 'socket-host', 'c1', 2),
+      ).toThrow(BadRequestException);
+
+      expect(() =>
+        service.updateQuestionTimeLimit(created.pinCode, 'socket-host', 'nie-istnieje', 20),
+      ).toThrow(NotFoundException);
+    });
+
+    it('powinien rzucic BadRequestException przy probie zmiany czasu po starcie gry', async () => {
+      prismaMock.deck.findUnique.mockResolvedValue({
+        id: 'deck-started',
+        title: 'Gra w toku',
+        isPublic: true,
+        defaultMode: 'QUIZ',
+        defaultTimeLimitSeconds: 20,
+        authorId: 'host-user',
+        flashcards: sampleFlashcards,
+      });
+
+      const created = await service.createSession('host-user', {
+        deckId: 'deck-started',
+      });
+
+      await service.joinRoom(created.pinCode, 'socket-host', 'Host', 'host-user');
+      await service.startGame(created.pinCode, 'socket-host');
+
+      expect(() =>
+        service.updateQuestionTimeLimit(created.pinCode, 'socket-host', 'c1', 35),
+      ).toThrow(BadRequestException);
+    });
+  });
 });
