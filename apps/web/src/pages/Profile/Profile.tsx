@@ -28,6 +28,14 @@ export const Profile = () => {
 
   // Sprawdzenie sesji po załadowaniu komponentu (GET /auth/me) jeśli token istnieje
   useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const oauthToken = params.get('token'); 
+
+  if (oauthToken) {
+    localStorage.setItem('accessToken', oauthToken); 
+    window.history.replaceState({}, document.title, window.location.pathname);
+    return;
+  }
     const token = getStoredToken();
     if (!token) {
       return;
