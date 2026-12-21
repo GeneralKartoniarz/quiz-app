@@ -2,7 +2,9 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import {
   ArenaLeaderboardEntry,
@@ -27,10 +29,21 @@ interface ActiveRoomState {
 }
 
 @Injectable()
-export class ArenaService {
+export class ArenaService implements OnModuleDestroy {
+  private readonly logger = new Logger(ArenaService.name);
   private readonly activeRooms = new Map<string, ActiveRoomState>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  onModuleDestroy(): void {
+    const activeCount = this.activeRooms.size; 
+    if (activeCount > 0) {
+      this.logger.warn(
+        `Zamykanie serwera: czyszczenie ${activeCount} aktywnych pokoi Areny`,
+      );
+    }
+    this.activeRooms.clear();
+  }
 
   async createSession(hostId: string, createArenaDto: CreateArenaDto) {
     const deck = await this.prisma.deck.findUnique({
@@ -51,7 +64,7 @@ export class ArenaService {
     }
 
     const pinCode = await this.generateUniquePinCode();
-   const timeLimit = createArenaDto.timeLimitSeconds ?? deck.defaultTimeLimitSeconds ?? 30;
+    const timeLimit = createArenaDto.timeLimitSeconds ?? deck.defaultTimeLimitSeconds ?? 30;
     const questions = this.convertFlashcardsToQuestions(deck.flashcards, timeLimit);
 
     const session = await this.prisma.arenaSession.create({
@@ -311,22 +324,24 @@ export class ArenaService {
       }))
       .sort((a, b) => b.score - a.score);
 
-await this.prisma.$transaction([
-      this.prisma.arenaSession.update({
-        where: { id: room.sessionId },
-        data: { status: 'FINISHED' },
-      }),
-      ...leaderboard.map((entry) =>
-        this.prisma.arenaScore.create({
-          data: {
-            nickname: entry.nickname,
-            score: entry.score,
-            userId: entry.userId,
-            sessionId: room.sessionId,
-          },
+    await this.executeWithRetry(() =>
+      this.prisma.$transaction([
+        this.prisma.arenaSession.update({
+          where: { id: room.sessionId },
+          data: { status: 'FINISHED' },
         }),
-      ),
-    ]);
+        ...leaderboard.map((entry) =>
+          this.prisma.arenaScore.create({
+            data: {
+              nickname: entry.nickname,
+              score: entry.score,
+              userId: entry.userId,
+              sessionId: room.sessionId,
+            },
+          }),
+        ),
+      ]),
+    );
 
     this.activeRooms.delete(pinCode);
 
@@ -336,25 +351,13 @@ await this.prisma.$transaction([
     };
   }
 
-  private async generateUniquePinCode(): Promise<string> {
-    for (let attempt = 0; attempt < 15; attempt++) {
-      const candidate = Math.floor(100000 + Math.random() * 900000).toString();
-      const existing = await this.prisma.arenaSession.findUnique({
-        where: { pinCode: candidate },
-      });
-      if (!existing) {
-        return candidate;
-      }
-    }
-    throw new BadRequestException('Nie udalo sie wygenerowac unikalnego kodu PIN');
-  }
   updateQuestionTimeLimit(
     pinCode: string,
     requesterSocketId: string,
     questionId: string,
     timeLimitSeconds: number,
   ): { questionId: string; timeLimitSeconds: number } {
-    const room = this.getRoomOrThrow(pinCode); 
+    const room = this.getRoomOrThrow(pinCode);
     const requester = room.players.get(requesterSocketId);
 
     if (!requester || !requester.isHost) {
@@ -378,7 +381,21 @@ await this.prisma.$transaction([
 
     return { questionId, timeLimitSeconds };
   }
- private convertFlashcardsToQuestions(
+
+  private async generateUniquePinCode(): Promise<string> {
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const candidate = Math.floor(100000 + Math.random() * 900000).toString();
+      const existing = await this.prisma.arenaSession.findUnique({
+        where: { pinCode: candidate },
+      });
+      if (!existing) {
+        return candidate;
+      }
+    }
+    throw new BadRequestException('Nie udalo sie wygenerowac unikalnego kodu PIN');
+  }
+
+  private convertFlashcardsToQuestions(
     flashcards: Array<{
       id: string;
       frontText: string;
@@ -388,12 +405,12 @@ await this.prisma.$transaction([
     }>,
     defaultTimeLimitSeconds: number,
   ): QuizQuestion[] {
-    const allAnswers = flashcards.map((card) => card.backText); 
+    const allAnswers = flashcards.map((card) => card.backText);
 
     return flashcards.map((card) => {
       const customDistractors = (card.distractors ?? [])
         .map((item) => item.trim())
-        .filter((item) => item.length > 0 && item !== card.backText); 
+        .filter((item) => item.length > 0 && item !== card.backText);
 
       const distractors =
         customDistractors.length > 0
@@ -401,12 +418,12 @@ await this.prisma.$transaction([
           : allAnswers
               .filter((answer) => answer !== card.backText)
               .sort(() => Math.random() - 0.5)
-              .slice(0, 3); 
+              .slice(0, 3);
 
-      const rawOptions = [card.backText, ...distractors]; 
+      const rawOptions = [card.backText, ...distractors];
       const shuffledOptions = rawOptions.sort(() => Math.random() - 0.5);
-      const correctOptionIndex = shuffledOptions.indexOf(card.backText); 
-      const questionTimeLimit = card.timeLimitSeconds ?? defaultTimeLimitSeconds; 
+      const correctOptionIndex = shuffledOptions.indexOf(card.backText);
+      const questionTimeLimit = card.timeLimitSeconds ?? defaultTimeLimitSeconds;
 
       return {
         id: card.id,
@@ -434,12 +451,37 @@ await this.prisma.$transaction([
     return Array.from(room.players.values()).filter((player) => !player.isHost);
   }
 
-
   private getRoomOrThrow(pinCode: string): ActiveRoomState {
     const room = this.activeRooms.get(pinCode);
     if (!room) {
       throw new NotFoundException('Pokoj Areny nie istnieje lub wygasl');
     }
     return room;
+  }
+
+  private async executeWithRetry<T>(
+    operation: () => Promise<T>,
+    maxRetries = 3,
+    delayMs = 300,
+  ): Promise<T> {
+    let lastError: unknown; 
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        return await operation();
+      } catch (error: unknown) {
+        lastError = error;
+        this.logger.warn(
+          `Proba ${attempt}/${maxRetries} zakonczona bledem, ponawianie...`,
+        );
+        if (attempt < maxRetries) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, delayMs * attempt),
+          );
+        }
+      }
+    }
+
+    throw lastError;
   }
 }

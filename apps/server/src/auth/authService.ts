@@ -8,7 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/registerDto';
 import { LoginDto } from './dto/loginDto';
-
+import * as crypto from 'node:crypto';
 @Injectable()
 export class AuthService {
   constructor(
@@ -87,7 +87,27 @@ export class AuthService {
 
     return user;
   }
+   async loginWithOAuth(profile: { email: string; username: string }) {
+    let user = await this.prisma.user.findUnique({
+      where: { email: profile.email },
+    }); 
 
+    if (!user) {
+      const randomPassword = await bcrypt.hash(crypto.randomUUID(), 10); 
+      user = await this.prisma.user.create({
+        data: {
+          email: profile.email,
+          username: profile.username,
+          passwordHash: randomPassword,
+        },
+      });
+    }
+
+    const payload = { sub: user.id, email: user.email, role: user.role }; 
+    const accessToken = await this.jwtService.signAsync(payload); 
+
+    return { accessToken, user };
+  }
   private async generateAuthResponse(
     id: string,
     email: string,
