@@ -43,10 +43,6 @@ export const Navbar = ({ searchQuery, setSearchQuery }: NavbarProps) => {
         <Link to="/stworz-quiz" className={styles.navLink}>
           Stwórz quiz
         </Link>
-        {/* usunąć jak będzie gotowa baza */}
-        <Link to="/learn-quiz" className={styles.navLink}>
-          quiz
-        </Link>
       </nav>
 
       <div className={styles.actions}>

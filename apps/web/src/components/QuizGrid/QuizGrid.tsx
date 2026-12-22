@@ -18,7 +18,9 @@ export const QuizGrid = ({ quizList }: QuizGridProps) => {
       <div className={styles.banner}></div>
 
       <div className={styles.header}>
-        <h2 className={styles.sectionTitle}>Popularne Quizy i Talie</h2>
+        <h2 className={styles.sectionTitle}>
+          Popularne stworzone przez użytkowników
+        </h2>
         <button className={styles.sortBtn}>
           Sortuj <span>∨</span>
         </button>

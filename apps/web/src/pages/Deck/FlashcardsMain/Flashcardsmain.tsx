@@ -43,23 +43,25 @@ export const FlashcardsMain = () => {
         }
       }
 
-      // Mapujemy pobrane talie na format QuizItem
-      const mappedQuizzes: QuizItem[] = allDecks.map((deck) => {
-        const parsedTags = deck.description
-          ? deck.description
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean)
-          : [];
+      // Mapujemy wyłącznie talie fiszek na format QuizItem
+      const mappedQuizzes: QuizItem[] = allDecks
+        .filter((deck) => deck.defaultMode === "FLASHCARDS")
+        .map((deck) => {
+          const parsedTags = deck.description
+            ? deck.description
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [];
 
-        return {
-          id: deck.id,
-          title: deck.title,
-          questionsCount: deck._count?.flashcards ?? 0,
-          tags: parsedTags.length > 0 ? parsedTags : ["Fiszki"],
-          author: deck.author?.username ?? "Użytkownik",
-        };
-      });
+          return {
+            id: deck.id,
+            title: deck.title,
+            questionsCount: deck._count?.flashcards ?? 0,
+            tags: parsedTags.length > 0 ? parsedTags : ["Fiszki"],
+            author: deck.author?.username ?? "Użytkownik",
+          };
+        });
 
       setDecks(mappedQuizzes);
     } catch (err: unknown) {
@@ -137,6 +139,11 @@ export const FlashcardsMain = () => {
 
   return (
     <div className={styles.container}>
+      <div className={styles.top}>
+        <hr className={styles.hr} />
+        <h1 className={styles.title}>Nauka z fiszkami</h1>
+      </div>
+
       <QuizGrid
         quizList={filteredQuizzes}
         sortBy={sortBy}

@@ -226,9 +226,11 @@ export const SetTittle = ({
           <h3>Standardowa ilość sekund na odpowiedź</h3>
           <input
             type="number"
-            min={3}
+            min={5}
+            max={120}
+            step={1}
             className={styles.input}
-            placeholder="Czas podaj w sekundach. Zalecana wartość 30 sekund"
+            placeholder="Czas w sekundach (5–120). Zalecana wartość: 30"
             value={currentAnswerTime === 0 ? "" : currentAnswerTime}
             onChange={handleAnswerTimeChange}
           />

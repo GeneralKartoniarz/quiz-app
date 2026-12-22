@@ -88,18 +88,22 @@ export const QuizCreate = () => {
 
     const token = getStoredToken();
     if (!token) {
-      setError("Musisz byc zalogowany, aby zapisac quiz w bazie danych.");
+      setError("Musisz być zalogowany, aby zapisać quiz w bazie danych.");
       return;
     }
 
     if (!title.trim()) {
-      setError("Podaj tytul quizu przed zapisaniem.");
+      setError("Podaj tytuł quizu przed zapisaniem.");
       return;
     }
 
-    if (defaultTimeLimit < 5 || defaultTimeLimit > 120) {
+    if (
+      !Number.isInteger(defaultTimeLimit) ||
+      defaultTimeLimit < 5 ||
+      defaultTimeLimit > 120
+    ) {
       setError(
-        "Domyslny czas na odpowiedz musi miescic sie w przedziale 5-120 sekund.",
+        "Domyślny czas na odpowiedź musi być liczbą całkowitą w przedziale 5–120 sekund.",
       );
       return;
     }
@@ -120,14 +124,14 @@ export const QuizCreate = () => {
         q.wrongAnswer1.trim(),
         q.wrongAnswer2.trim(),
         q.wrongAnswer3.trim(),
-      ]; 
-      const filledCount = fields.filter(Boolean).length; 
+      ];
+      const filledCount = fields.filter(Boolean).length;
       return filledCount > 0 && filledCount < fields.length;
-    }); 
+    });
 
     if (hasIncompleteQuestion) {
       setError(
-        "Upewnij sie, ze kazde rozpoczete pytanie ma uzupelniona tresc, poprawna odpowiedz oraz wszystkie 3 bledne odpowiedzi.",
+        "Upewnij się, że każde rozpoczęte pytanie ma uzupełnioną treść, poprawną odpowiedź oraz wszystkie 3 błędne odpowiedzi.",
       );
       return;
     }
@@ -143,13 +147,18 @@ export const QuizCreate = () => {
       if (!q.customAnswerTime || q.customAnswerTime.trim() === "") {
         return false;
       }
-      const parsed = Number(q.customAnswerTime); 
-      return Number.isNaN(parsed) || parsed < 5 || parsed > 120;
-    }); 
+      const parsed = Number(q.customAnswerTime);
+      return (
+        Number.isNaN(parsed) ||
+        !Number.isInteger(parsed) ||
+        parsed < 5 ||
+        parsed > 120
+      );
+    });
 
     if (invalidCustomTime) {
       setError(
-        "Indywidualny czas na pytanie musi miescic sie w przedziale 5-120 sekund.",
+        "Indywidualny czas na pytanie musi być liczbą całkowitą w przedziale 5–120 sekund.",
       );
       return;
     }
@@ -183,7 +192,7 @@ export const QuizCreate = () => {
       }); 
 
       setSuccess(
-        `Quiz "${createdQuiz.title}" z ${validQuestions.length} pytaniami zostal pomyslnie zapisany.`,
+        `Quiz "${createdQuiz.title}" z ${validQuestions.length} pytaniami został pomyślnie zapisany.`,
       );
 
       setTimeout(() => {
@@ -193,7 +202,7 @@ export const QuizCreate = () => {
       setError(
         err instanceof Error
           ? err.message
-          : "Wystapil nieoczekiwany blad podczas zapisywania quizu.",
+          : "Wystąpił nieoczekiwany błąd podczas zapisywania quizu.",
       );
     } finally {
       setLoading(false);
@@ -202,13 +211,13 @@ export const QuizCreate = () => {
 
   return (
     <div className={styles.pageWrapper}>
-      <h1>Stworz swoj quiz</h1>
+      <h1>Stwórz swój quiz</h1>
 
       {error && (
         <div className={styles.alertError}>
           <span>{error}</span>
           {!getStoredToken() && (
-            <Link to="/profile">Zaloguj sie tutaj</Link>
+            <Link to="/profile">Zaloguj się tutaj →</Link>
           )}
         </div>
       )}
@@ -257,7 +266,7 @@ export const QuizCreate = () => {
           onClick={handleSubmit}
           disabled={loading}
         >
-          {loading ? "Zapisywanie w bazie danych..." : "Zatwierdz quiz"}
+          {loading ? "Zapisywanie w bazie danych..." : "Zatwierdź quiz"}
         </button>
       </div>
     </div>
